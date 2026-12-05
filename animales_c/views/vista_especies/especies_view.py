@@ -219,6 +219,19 @@ class EspeciesView(ctk.CTk):
                 if c == 4:
                     acciones_celda = tk.Frame(fila_frame, bg=FONDO_BLANCO)
                     acciones_celda.grid(row=0,column=c,sticky="ew",padx=6)
+                    btn_eliminar = ctk.CTkButton(
+                        acciones_celda,
+                        text="🗑",
+                        width=24,
+                        height=18,
+                        font=("poppins",15,"normal"),
+                        fg_color="transparent",
+                        hover_color=ROJO_PILDORA,
+                        text_color=T_NEGRO,
+                        corner_radius=8,
+                        cursor="hand2",
+                    )
+                    btn_eliminar.pack(side="left")
                     btn_editar = ctk.CTkButton(
                         acciones_celda,
                         text="✏",
@@ -234,20 +247,6 @@ class EspeciesView(ctk.CTk):
 
                     btn_editar.pack(side="left", padx=(0, 4))
 
-                    btn_eliminar = ctk.CTkButton(
-                        acciones_celda,
-                        text="🗑",
-                        width=24,
-                        height=18,
-                        font=("poppins",15,"normal"),
-                        fg_color="transparent",
-                        hover_color=ROJO_PILDORA,
-                        text_color=T_NEGRO,
-                        corner_radius=8,
-                        cursor="hand2",
-                    )
-                    btn_eliminar.pack(side="left")
-
                     # Ocultos por defecto hasta que haya registro en esa fila
                     btn_editar.pack_forget()
                     btn_eliminar.pack_forget()
@@ -256,6 +255,8 @@ class EspeciesView(ctk.CTk):
                         "frame": acciones_celda,
                         "editar": btn_editar,
                         "eliminar": btn_eliminar,
+                        
+                        
                     })
                 else:
                     lbl = tk.Label(
@@ -339,8 +340,9 @@ class EspeciesView(ctk.CTk):
                     celdas[c_idx].configure(text=valor, font=("Poppins", 14))
 
                 acciones = celdas[4]
-                acciones["eliminar"].pack(side="left", padx=(0, 6))
                 acciones["editar"].pack(side="left")
+                acciones["eliminar"].pack(side="left")
+                
                 acciones["eliminar"].configure(
                     command=lambda fila=dato_celda: self.ventanaEliminar(fila)
                 )

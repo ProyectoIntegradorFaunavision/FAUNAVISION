@@ -507,12 +507,9 @@ class AnimalesCView(ctk.CTk):
         ventanaEmergente.after(50, lambda: ventanaEmergente.geometry(f"{ancho}x{alto}+{x}+{y}"))
         ventanaEmergente.configure(fg_color="#FFFCF4")
         ventanaEmergente.lift()
-        ventanaEmergente.focus_force()
         ventanaEmergente.grab_set()
         return ventanaEmergente
 
-
-    
     def ventanaAñadir(self):
         self.vAñadir= self.ventanaEmergente(520,450)
 
@@ -978,7 +975,7 @@ class AnimalesCView(ctk.CTk):
             text_color=T_NEGRO,
             fg_color=VERDE_LIMA_BTN,
             corner_radius=20,
-            command= self.controlador.modificarController
+            command= lambda: (self.controlador.modificarController(),self.vModificar.destroy())
         )
         self.btn_actualizar.grid(row=0, column=0, padx=(0, 8), sticky="e")
 
@@ -994,6 +991,14 @@ class AnimalesCView(ctk.CTk):
             command=self.vModificar.destroy,
         )
         self.btn_cancelar_mod.grid(row=0, column=1, padx=(8, 0), sticky="w")
+
+    def cerrar_modificar(self):
+        if hasattr(self, "vModificar") and self.vModificar.winfo_exists():
+            try:
+                self.vModificar.grab_release()
+            except Exception:
+                pass
+            self.vModificar.destroy()
 
     def ventanaEliminar(self, fila):
         if not fila:
