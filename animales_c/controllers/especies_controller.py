@@ -1,4 +1,4 @@
-from especies.especies import Especies
+from models.model_especies import Especies
 import math
 import CTkMessagebox
 import re
@@ -18,6 +18,7 @@ class EspeciesController:
         self.registros_mostrar = []
         self.registros_filtrados = []
         self.pagina_actual = 0
+        self.orden_actual = "id_asc"
         self.filas_por_pagina = filas_por_pagina
 
     def limpiar_espacios(self, texto: str = ""):
@@ -181,9 +182,14 @@ class EspeciesController:
 
     def refrescar_tabla(self, ir_a_ultima_pagina=False):
         datos_actualizados = Especies.mostrar() or []
-        datos_actualizados = Especies.mostrar() or []
         self.registros_mostrar = datos_actualizados
         self.registros_filtrados = list(datos_actualizados)
+
+        if getattr(self, "orden_actual", None):
+            datos_actualizados = self._ordenar_registros(datos_actualizados)
+
+        self.registros_filtrados = list(datos_actualizados)
+        
 
         filas_por_pagina = getattr(self, "filas_por_pagina", 15)
         total_registros = len(self.registros_filtrados)
@@ -199,6 +205,34 @@ class EspeciesController:
         self.vista.registros_filtrados = self.registros_filtrados
         self.vista.pagina_actual = pagina_destino
         self.vista.renderizar_tabla()
+
+    def aplicar_orden(self, clave_orden):
+        self.orden_actual = clave_orden
+        if hasattr(self.vista, "cerrar_menu_filtro"):
+            self.vista.cerrar_menu_filtro()
+        self.registros_filtrados = self._ordenar_registros(self.registros_filtrados)
+        self.pagina_actual = 0
+        self.refrescar_tabla()
+
+    def _ordenar_registros(self, lista):
+        def clave_id(r):
+            val = str(r[0])
+            return (0, int(val)) if val.isdigit() else (1, val.lower())
+
+        if self.orden_actual == "id_asc":
+            return sorted(lista, key=clave_id)
+        if self.orden_actual == "id_desc":
+            return sorted(lista, key=clave_id, reverse=True)
+        if self.orden_actual == "esp_asc":
+            return sorted(lista, key=lambda r: str(r[1]).lower().strip())
+        if self.orden_actual == "esp_desc":
+            return sorted(lista, key=lambda r: str(r[1]).lower().strip(), reverse=True)
+        if self.orden_actual == "nom_asc":
+            return sorted(lista, key=lambda r: str(r[2]).lower().strip())
+        if self.orden_actual == "nom_desc":
+            return sorted(lista, key=lambda r: str(r[2]).lower().strip(), reverse=True)
+        return lista
+
 
 
 
