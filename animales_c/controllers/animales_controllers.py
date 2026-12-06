@@ -1,4 +1,5 @@
-from animales_cautiverio.animales_cautiverio import AnimalesC
+from controllers.especies_controller import EspeciesController
+from models.model_animales_cautiverio import AnimalesC
 import math
 import CTkMessagebox
 import re
@@ -6,28 +7,15 @@ from datetime import date, datetime
 
 
 class AnimalesController:
-    PATRON_CODIGO = re.compile(r"^\d{1,8}$")
-    PATRON_NOMBRES = re.compile(
-        r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$"
-    )
-    PATRON_SEXO = re.compile(
-        r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]*$"
-    )
-    PATRON_OBSERVACIONES= re.compile(
-        r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+(?:[ \t\r\n]+[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.,;:()\-]+)*$"
-    )
-    PATRON_FECHA = re.compile(
-        r"^(?:0[1-9]|[12]\d|3[01])/(?:0[1-9]|1[0-2])/\d{4}$"  
-    )
-
-
 
     def __init__(self, vista, filas_por_pagina):
         self.vista = vista
         self.registros_mostrar = []
         self.registros_filtrados = []
         self.pagina_actual = 0
+        self.orden_actual = "id_asc"
         self.filas_por_pagina = filas_por_pagina
+        self.controlador_especies = EspeciesController(self.vista, 10)
 
     def limpiar_espacios(self, texto: str = ""):
         texto_limpio = " ".join((texto or "").strip().split())
@@ -45,7 +33,7 @@ class AnimalesController:
             observaciones,
         ):
         codigo_limpio = (codigo or "").strip()
-        especie_limpia = self.limpiar_espacios(especie).capitalize()
+        especie_limpia = self.limpiar_espacios(especie or "").capitalize()
         sexo_limpio = self.limpiar_espacios(sexo).capitalize()
         fNacimiento_limpia = (fNacimiento or "").strip()
         fIngreso_limpia = (fIngreso or "").strip()
@@ -72,12 +60,15 @@ class AnimalesController:
         if not self.PATRON_CODIGO.fullmatch(codigo_limpio):
             return False, "El código debe contener solo números (1 a 8 dígitos).", None
 
-        if not self.PATRON_NOMBRES.fullmatch(especie_limpia):
-            return (
-                False,
-                "La especie solo debe contener letras y espacios.",
-                None,
-            )
+        # if not self.PATRON_ESPECIE.fullmatch(especie_limpia):
+        #     return False, "La especie debe contener solo números (1 a 8 dígitos).", None
+
+        # if not self.PATRON_NOMBRES.fullmatch(especie_limpia):
+        #     return (
+        #         False,
+        #         "La especie solo debe contener letras y espacios.",
+        #         None,
+        #     )
 
         if not self.PATRON_SEXO.fullmatch(sexo_limpio):
             return (
@@ -123,7 +114,32 @@ class AnimalesController:
             message=mensaje,
             icon="warning",
         )
+    def aplicar_orden(self, clave_orden):
+        self.orden_actual = clave_orden
+        if hasattr(self.vista, "cerrar_menu_filtro"):
+            self.vista.cerrar_menu_filtro()
+        self.registros_filtrados = self._ordenar_registros(self.registros_filtrados)
+        self.pagina_actual = 0
+        self.refrescar_tabla()
 
+    def _ordenar_registros(self, lista):
+        def clave_id(r):
+            val = str(r[0])
+            return (0, int(val)) if val.isdigit() else (1, val.lower())
+
+        if self.orden_actual == "id_asc":
+            return sorted(lista, key=clave_id)
+        if self.orden_actual == "id_desc":
+            return sorted(lista, key=clave_id, reverse=True)
+        if self.orden_actual == "esp_asc":
+            return sorted(lista, key=lambda r: str(r[1]).lower())
+        if self.orden_actual == "esp_desc":
+            return sorted(lista, key=lambda r: str(r[1]).lower(), reverse=True)
+        if self.orden_actual == "sex_asc":
+            return sorted(lista, key=lambda r: str(r[3]).lower().strip())
+        if self.orden_actual == "sex_desc":
+            return sorted(lista, key=lambda r: str(r[3]).lower().strip(), reverse=True)
+        return lista
     def confirmacion(self,accion):
         elemento="este registro"
         msg = CTkMessagebox.CTkMessagebox(
@@ -149,7 +165,8 @@ class AnimalesController:
                 message="Esta acción no se pudo realizar con éxito",
             )
 
-    def insertarController(self):
+
+    def _leer_datos_formulario(self):
         codigo = self.limpiar_espacios(self.vista.codigo.get())
         especie = self.limpiar_espacios(self.vista.especie.get())
         sexo = self.limpiar_espacios(self.vista.sexo.get())
@@ -158,9 +175,21 @@ class AnimalesController:
         pesoInicial= self.limpiar_espacios(self.vista.pesoInicial.get())
         estado_salud = self.limpiar_espacios(self.vista.estado_salud.get())
         observaciones = self.limpiar_espacios(self.vista.observaciones.get("1.0", "end"))
-        valido, mensaje, datos = self.validar_campos_animales(
-            codigo, especie,sexo,fNacimiento,fIngreso,pesoInicial,estado_salud,observaciones 
+        return (
+            codigo,
+            especie,
+            sexo,
+            fNacimiento,
+            fIngreso,
+            pesoInicial,
+            estado_salud,
+            observaciones,
         )
+
+    def insertarController(self):
+        campos = self._leer_datos_formulario()
+        valido, mensaje, datos = self.validar_campos_animales(*campos)
+
         if not valido:
             CTkMessagebox.CTkMessagebox(
                 title="Validación",
@@ -172,7 +201,7 @@ class AnimalesController:
 
         codigo_ok, especie_ok, sexo_ok,fNacimiento_ok,fIngreso_ok,pesoInicial_ok,estado_salud_ok,observaciones_ok= datos
 
-        nuevo_animal = AnimalesC(codigo, especie,sexo,fNacimiento,fIngreso,pesoInicial,estado_salud,observaciones)
+        nuevo_animal = AnimalesC(codigo_ok, especie_ok,sexo_ok,fNacimiento_ok,fIngreso_ok,pesoInicial_ok,estado_salud_ok,observaciones_ok)
         respuesta = nuevo_animal.insertar()
         
         self.respuesta_sql(respuesta)
@@ -192,17 +221,8 @@ class AnimalesController:
         self.refrescar_tabla(False)
 
     def modificarController(self):
-        codigo = self.limpiar_espacios(self.vista.codigo.get())
-        especie = self.limpiar_espacios(self.vista.especie.get())
-        sexo = self.limpiar_espacios(self.vista.sexo.get())
-        fNacimiento = self.limpiar_espacios(self.vista.fNacimiento.get())
-        fIngreso = self.limpiar_espacios(self.vista.fIngreso.get())
-        pesoInicial= self.limpiar_espacios(self.vista.pesoInicial.get())
-        estado_salud = self.limpiar_espacios(self.vista.estado_salud.get())
-        observaciones = self.limpiar_espacios(self.vista.observaciones.get("1.0", "end"))
-        valido, mensaje, datos = self.validar_campos_animales(
-            codigo, especie,sexo,fNacimiento, fIngreso, pesoInicial,estado_salud, observaciones
-        )
+        campos = self._leer_datos_formulario()
+        valido, mensaje, datos = self.validar_campos_animales(*campos)
 
         if not valido:
             CTkMessagebox.CTkMessagebox(
@@ -293,8 +313,12 @@ class AnimalesController:
 
     def refrescar_tabla(self, ir_a_ultima_pagina=False):
         datos_actualizados = AnimalesC.mostrar() or []
-        datos_actualizados = AnimalesC.mostrar() or []
         self.registros_mostrar = datos_actualizados
+        self.registros_filtrados = list(datos_actualizados)
+
+        if getattr(self, "orden_actual", None):
+            datos_actualizados = self._ordenar_registros(datos_actualizados)
+
         self.registros_filtrados = list(datos_actualizados)
 
         filas_por_pagina = getattr(self, "filas_por_pagina", 15)
@@ -335,3 +359,18 @@ class AnimalesController:
 
         anios = meses_totales // 12
         return "1 año" if anios == 1 else f"{anios} años"
+
+    PATRON_CODIGO = re.compile(r"^\d{1,8}$")
+    PATRON_ESPECIE = re.compile(r"^\d{1,8}$")
+    # PATRON_NOMBRES = re.compile(
+    #     r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$"
+    # )
+    PATRON_SEXO = re.compile(
+        r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]*$"
+    )
+    PATRON_OBSERVACIONES= re.compile(
+        r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+(?:[ \t\r\n]+[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9.,;:()\-]+)*$"
+    )
+    PATRON_FECHA = re.compile(
+        r"^(?:0[1-9]|[12]\d|3[01])/(?:0[1-9]|1[0-2])/\d{4}$"  
+    )
